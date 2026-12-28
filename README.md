@@ -16,7 +16,7 @@ All 180 requests succeeded in a single-replica run through the gateway on an App
 | 4 | 1,584.26 ms | 171.61 |
 | 16 | 1,746.81 ms | 570.92 |
 
-[Full Apple Silicon benchmark](benchmark/apple-silicon-results.md). GKE CUDA latency and live scale-up verification are pending.
+[Full Apple Silicon benchmark](benchmark/apple-silicon-results.md). This is the project's measured baseline. Kubernetes latency and live scale-up have not been measured.
 
 ## Architecture
 
@@ -69,6 +69,8 @@ curl --fail-with-body http://127.0.0.1:8080/v1/chat/completions \
 The endpoint accepts text messages with `system`, `user`, or `assistant` roles. It supports non-streaming responses, `temperature`, and a maximum of 1,024 output tokens per call. The default context window is 4,096 tokens.
 
 ## 2. Deploy to Kubernetes
+
+This deployment is optional. The repository and local benchmark require no cloud account. A hosted GPU cluster incurs provider charges.
 
 Use an existing Kubernetes cluster with an NVIDIA device plugin, GPU worker nodes, a NetworkPolicy-capable CNI, a default dynamic storage class, and outbound access to pull images and weights. Each vLLM replica requests one GPU. Provide up to four GPUs to exercise the default scaling range. If your GPU nodes require tolerations or a node selector, set `model.tolerations` and `model.nodeSelector` in a Helm values file and pass its path as `platform_values_file`.
 
