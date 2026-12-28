@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-gateway
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  selector:
+    matchLabels: {app: llm-gateway}
+  template:
+    metadata:
+      labels: {app: llm-gateway}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 255
+      containers:
+        - name: gateway
+          image: {{ required "gateway.image is required" .Values.gateway.image | quote }}
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: MODEL_NAME, value: {{ .Values.model.servedName | quote }}}
+            - {name: MAX_CONTEXT, value: {{ .Values.model.context | quote }}}
+            - {name: TEAMS_FILE, value: /etc/llm/teams.json}
+            - {name: VLLM_URL, value: "http://llm-vllm:8000"}
+            - {name: REDIS_URL, value: "redis://llm-redis:6379/0"}
+            - {name: INPUT_USD_PER_MILLION, value: {{ .Values.gateway.inputUsdPerMillion | quote }}}
+            - {name: OUTPUT_USD_PER_MILLION, value: {{ .Values.gateway.outputUsdPerMillion | quote }}}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 384Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: teams, mountPath: /etc/llm, readOnly: true}
+      volumes:
+        - name: teams
+          secret:
+            secretName: {{ .Values.gateway.teamsSecret | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-gateway
+  labels: {app: llm-gateway}
+spec:
+  selector: {app: llm-gateway}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

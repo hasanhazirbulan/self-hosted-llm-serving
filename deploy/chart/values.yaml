@@ -1,0 +1,26 @@
+gateway:
+  image: ""
+  replicas: 2
+  teamsSecret: llm-team-keys
+  inputUsdPerMillion: "0.10"
+  outputUsdPerMillion: "0.30"
+model:
+  image: vllm/vllm-openai:v0.10.2
+  repository: Qwen/Qwen2.5-0.5B-Instruct
+  servedName: qwen2.5-0.5b
+  revision: "7ae557604adf67be50417f59c2c2f167def9a775"
+  context: 4096
+  maxSequences: 16
+  nodeSelector: {}
+  tolerations: []
+  minReplicas: 1
+  maxReplicas: 4
+  waitingPerReplica: 4
+redis:
+  image: redis:7.4.7-alpine
+  storage: 2Gi
+  storageClassName: ""
+monitoring:
+  namespace: monitoring
+  release: monitoring
+  prometheusUrl: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090

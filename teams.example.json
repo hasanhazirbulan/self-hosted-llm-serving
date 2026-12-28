@@ -1,0 +1,12 @@
+{
+  "research": {
+    "keys": ["REPLACE_WITH_A_UNIQUE_RANDOM_KEY"],
+    "requests_per_minute": 600,
+    "tokens_per_day": 1000000
+  },
+  "product": {
+    "keys": ["REPLACE_WITH_A_DIFFERENT_RANDOM_KEY"],
+    "requests_per_minute": 120,
+    "tokens_per_day": 200000
+  }
+}

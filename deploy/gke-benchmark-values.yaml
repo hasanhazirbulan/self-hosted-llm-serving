@@ -1,0 +1,9 @@
+model:
+  minReplicas: 1
+  maxReplicas: 2
+  nodeSelector:
+    cloud.google.com/gke-accelerator: nvidia-l4
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule

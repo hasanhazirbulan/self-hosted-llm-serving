@@ -1,0 +1,25 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llm-vllm
+spec:
+  scaleTargetRef:
+    name: llm-vllm
+  minReplicaCount: {{ .Values.model.minReplicas }}
+  maxReplicaCount: {{ .Values.model.maxReplicas }}
+  pollingInterval: 10
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+        scaleDown:
+          stabilizationWindowSeconds: 300
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.monitoring.prometheusUrl | quote }}
+        query: {{ printf "sum(vllm:num_requests_waiting{namespace=%q,service=\"llm-vllm\"})" .Release.Namespace | quote }}
+        threshold: {{ .Values.model.waitingPerReplica | quote }}
+        ignoreNullValues: "false"

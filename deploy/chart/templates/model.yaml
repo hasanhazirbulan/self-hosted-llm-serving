@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-vllm
+spec:
+  strategy:
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+  selector:
+    matchLabels: {app: llm-vllm}
+  template:
+    metadata:
+      labels: {app: llm-vllm}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.model.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.model.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 135
+      containers:
+        - name: vllm
+          image: {{ .Values.model.image | quote }}
+          args:
+            - --model
+            - {{ .Values.model.repository | quote }}
+            - --served-model-name
+            - {{ .Values.model.servedName | quote }}
+            {{- with .Values.model.revision }}
+            - --revision
+            - {{ . | quote }}
+            {{- end }}
+            - --dtype
+            - float16
+            - --max-model-len
+            - {{ .Values.model.context | quote }}
+            - --max-num-seqs
+            - {{ .Values.model.maxSequences | quote }}
+            - --generation-config
+            - vllm
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 180
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: "2"
+              memory: 6Gi
+              nvidia.com/gpu: "1"
+            limits:
+              memory: 12Gi
+              nvidia.com/gpu: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: shm, mountPath: /dev/shm}
+            - {name: models, mountPath: /root/.cache/huggingface}
+      volumes:
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+        - name: models
+          emptyDir: {sizeLimit: 8Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-vllm
+  labels: {app: llm-vllm}
+spec:
+  selector: {app: llm-vllm}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

@@ -1,0 +1,2 @@
+kube_context  = "my-gpu-cluster"
+gateway_image = "registry.example.com/your-team/llm-gateway:0.1.0"

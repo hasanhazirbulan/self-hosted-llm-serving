@@ -1,0 +1,29 @@
+{{- range $component := list "gateway" "vllm" }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: llm-{{ $component }}
+  labels:
+    release: {{ $.Values.monitoring.release | quote }}
+spec:
+  selector:
+    matchLabels:
+      app: llm-{{ $component }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
+      scrapeTimeout: 5s
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-platform-dashboard
+  namespace: {{ .Values.monitoring.namespace | quote }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  llm-platform.json: |-
+    {{- .Files.Get "dashboards/llm-platform.json" | nindent 4 }}

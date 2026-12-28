@@ -1,0 +1,48 @@
+services:
+  gateway:
+    user: "${GATEWAY_UID:-1000}:${GATEWAY_GID:-1000}"
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      TEAMS_FILE: /run/secrets/teams
+      MODEL_NAME: qwen2.5-0.5b
+      VLLM_URL: http://vllm:8000
+      REDIS_URL: redis://redis:6379/0
+    secrets: [teams]
+    depends_on:
+      redis:
+        condition: service_healthy
+      vllm:
+        condition: service_healthy
+  redis:
+    image: redis:7.4.7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--save", ""]
+    volumes:
+      - quota:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-e", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  vllm:
+    image: vllm/vllm-openai:v0.10.2
+    gpus: all
+    shm_size: 1gb
+    command: ["--model", "Qwen/Qwen2.5-0.5B-Instruct", "--revision", "7ae557604adf67be50417f59c2c2f167def9a775", "--served-model-name", "qwen2.5-0.5b", "--dtype", "float16", "--max-model-len", "4096", "--max-num-seqs", "16", "--generation-config", "vllm"]
+    volumes:
+      - models:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      start_period: 10m
+      interval: 5s
+      timeout: 3s
+      retries: 6
+secrets:
+  teams:
+    file: ./teams.json
+volumes:
+  models:
+  quota:

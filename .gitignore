@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+teams.json
+!teams.example.json
+.terraform/
+*.tfstate*
+*.tfvars
+*.auto.tfvars.json
+*.tfplan
+crash.log

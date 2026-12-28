@@ -1,0 +1,4 @@
+*
+!gateway/
+!gateway/*.py
+!gateway/requirements.txt
