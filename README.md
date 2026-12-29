@@ -4,9 +4,23 @@
 
 The platform serves Qwen2.5-0.5B-Instruct through a FastAPI gateway with an OpenAI-compatible text chat endpoint. Redis enforces per-team request limits and token budgets across gateway replicas. Prometheus measures the vLLM scheduler queue, KEDA uses it to drive the Kubernetes HPA, and Grafana shows each team's throughput, p95 latency, and estimated token cost.
 
-[Run locally](#1-run-the-containers) · [Deploy to Kubernetes](#2-deploy-to-kubernetes) · [Open Grafana](#4-open-grafana) · [Reproduce the benchmark](#5-run-and-publish-the-load-test)
+[Demo](#local-autoscaling-demo) · [Architecture](#architecture) · [Run locally](#1-run-the-containers) · [Deploy to Kubernetes](#2-deploy-to-kubernetes) · [Open Grafana](#4-open-grafana) · [Reproduce the benchmark](#5-run-and-publish-the-load-test)
 
-## Measured performance
+## Local autoscaling demo
+
+Under sustained load on a local K3s cluster, KEDA scaled the CPU queue fixture from **1 → 2 → 1 replicas**. The second replica was available **21.6 seconds** after Job submission. The Job completed **697 requests with zero errors**, and the deployment returned to one replica at **396.9 seconds**.
+
+![Animated trace of the recorded Kubernetes run showing queue depth rise and available replicas change from one to two and back to one](docs/media/autoscaling-demo.gif)
+
+[Static chart](docs/media/autoscaling-summary.png) · [Test report and raw data](benchmark/local-keda/results.md) · [Reproduce the free local test](benchmark/local-keda/README.md)
+
+## Architecture
+
+![Platform architecture showing FastAPI routing requests to vLLM, Redis storing quotas, Prometheus feeding Grafana and KEDA, and the Kubernetes HPA scaling vLLM pods](docs/media/architecture.png)
+
+The default deployment keeps one model replica warm and targets four waiting requests per replica. The gateway uses the model's chat tokenizer to reserve prompt and output capacity against each team's budget. Grafana estimates cost using configured token prices. [Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) · [vLLM metrics](https://docs.vllm.ai/en/v0.10.2/design/metrics.html) · [KEDA Prometheus scaler](https://keda.sh/docs/2.17/scalers/prometheus/)
+
+## Measured inference performance
 
 All 180 requests succeeded in a single-replica run through the gateway on an Apple M1 Pro using vLLM Metal. Each stage measured 60 non-streaming completions with up to 64 output tokens per request.
 
@@ -16,24 +30,7 @@ All 180 requests succeeded in a single-replica run through the gateway on an App
 | 4 | 1,584.26 ms | 171.61 |
 | 16 | 1,746.81 ms | 570.92 |
 
-[Full Apple Silicon benchmark](benchmark/apple-silicon-results.md). This is the project's measured baseline. Kubernetes latency and live scale-up have not been measured.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Client -->|Bearer key| Gateway[FastAPI gateway]
-    Gateway -->|Reserve and settle tokens| Redis[(Redis)]
-    Gateway -->|Tokenize and generate| Model[vLLM GPU pods]
-    Gateway -->|Team metrics| Prometheus
-    Model -->|Waiting requests| Prometheus
-    Prometheus --> Grafana
-    Prometheus -->|Total queue depth| KEDA
-    KEDA --> HPA
-    HPA -->|Desired replicas| Model
-```
-
-The default deployment keeps one model replica warm and targets four waiting requests per replica. Team token budgets use the model's chat tokenizer to reserve prompt tokens and requested output capacity before inference. Grafana cost is an estimate based on configured token prices. [Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) · [vLLM metrics](https://docs.vllm.ai/en/v0.10.2/design/metrics.html) · [KEDA Prometheus scaler](https://keda.sh/docs/2.17/scalers/prometheus/)
+[Full Apple Silicon benchmark](benchmark/apple-silicon-results.md)
 
 ## 1. Run the containers
 

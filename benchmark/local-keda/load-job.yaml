@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: llm-queue-load
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: load
+          image: python:3.12-slim
+          command: ["python", "-u", "/fixture/queue_fixture.py", "load"]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: fixture, mountPath: /fixture, readOnly: true}
+      volumes:
+        - name: fixture
+          configMap: {name: llm-queue-fixture}
